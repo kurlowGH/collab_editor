@@ -1,0 +1,209 @@
+.doc-title {
+  display: inline-block;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #1f2430;
+  text-decoration: none;
+}
+
+.doc-title:hover {
+  color: #3b6cf6;
+}
+
+.editor-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+
+.editor-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.back-link {
+  color: #3b6cf6;
+  text-decoration: none;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.title-input {
+  flex: 1;
+  font-size: 20px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 6px 10px;
+}
+
+.title-input:hover,
+.title-input:focus {
+  border-color: #d3d8e2;
+  background: #fff;
+}
+
+.save-status {
+  font-size: 13px;
+  white-space: nowrap;
+  color: #7a8294;
+}
+
+.save-status.saving {
+  color: #b07a12;
+}
+
+.save-status.error {
+  color: #b42b2b;
+}
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #e3e6ee;
+  border-radius: 10px 10px 0 0;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+button.tool-btn {
+  background: transparent;
+  color: #1f2430;
+  border: 1px solid transparent;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+button.tool-btn:hover {
+  background: #eef2ff;
+}
+
+button.tool-btn.active {
+  background: #dfe7ff;
+  color: #2f58cf;
+}
+
+button.tool-btn:disabled {
+  opacity: 0.35;
+  background: transparent;
+}
+
+.tool-sep {
+  width: 1px;
+  height: 20px;
+  background: #e3e6ee;
+  margin: 0 4px;
+}
+
+.editor-sheet {
+  background: #fff;
+  border: 1px solid #e3e6ee;
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  min-height: 560px;
+  padding: 36px 48px;
+}
+
+.ProseMirror {
+  outline: none;
+  min-height: 480px;
+  line-height: 1.6;
+  font-size: 16px;
+}
+
+.ProseMirror h1 {
+  font-size: 30px;
+  margin: 24px 0 12px;
+}
+
+.ProseMirror h2 {
+  font-size: 24px;
+  margin: 20px 0 10px;
+}
+
+.ProseMirror h3 {
+  font-size: 19px;
+  margin: 16px 0 8px;
+}
+
+.ProseMirror p {
+  margin: 0 0 10px;
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+  padding-left: 26px;
+}
+
+.ProseMirror blockquote {
+  margin: 12px 0;
+  padding-left: 14px;
+  border-left: 3px solid #c9d3f5;
+  color: #4a5268;
+}
+
+.ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid #3b6cf6;
+}
+
+.ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 14px 0;
+  overflow: hidden;
+}
+
+.ProseMirror td,
+.ProseMirror th {
+  position: relative;
+  min-width: 1em;
+  border: 1px solid #c8cfdd;
+  padding: 6px 10px;
+  vertical-align: top;
+}
+
+.ProseMirror th {
+  background: #f1f3f9;
+  font-weight: 600;
+  text-align: left;
+}
+
+.ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(59, 108, 246, 0.15);
+  pointer-events: none;
+}
+
+.ProseMirror .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background: #3b6cf6;
+  pointer-events: none;
+}
+
+.ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+.tableWrapper {
+  overflow-x: auto;
+}
