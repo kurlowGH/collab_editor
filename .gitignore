@@ -1,0 +1,10 @@
+bin/
+obj/
+*.db
+node_modules/
+dist/
+.vs/
+.vscode/
+.env
+
+uploads/
