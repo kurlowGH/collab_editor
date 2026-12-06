@@ -1,0 +1,13 @@
+{
+  "name": "collab-editor",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install && npm install --prefix client",
+    "server": "dotnet run --project server",
+    "client": "npm run dev --prefix client",
+    "dev": "concurrently -n server,client -c blue,green \"npm:server\" \"npm:client\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
