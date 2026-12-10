@@ -1,4 +1,4 @@
-import { AuthResponse, DocumentDetails, DocumentListItem } from "../types";
+import { AuthResponse, DocumentDetails, DocumentListItem, Member } from "../types";
 
 export const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
@@ -60,7 +60,20 @@ export const documentsApi = {
       method: "PUT",
       body: JSON.stringify({ content })
     }),
-  remove: (id: number) => request<void>(`/api/documents/${id}`, { method: "DELETE" })
+  remove: (id: number) => request<void>(`/api/documents/${id}`, { method: "DELETE" }),
+  members: (id: number) => request<Member[]>(`/api/documents/${id}/members`),
+  addMember: (id: number, email: string, role: string) =>
+    request<Member>(`/api/documents/${id}/members`, {
+      method: "POST",
+      body: JSON.stringify({ email, role })
+    }),
+  updateMember: (id: number, userId: number, role: string) =>
+    request<Member>(`/api/documents/${id}/members/${userId}`, {
+      method: "PUT",
+      body: JSON.stringify({ role })
+    }),
+  removeMember: (id: number, userId: number) =>
+    request<void>(`/api/documents/${id}/members/${userId}`, { method: "DELETE" })
 };
 
 export const uploadsApi = {
