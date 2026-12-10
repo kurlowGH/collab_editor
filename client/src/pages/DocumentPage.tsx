@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -7,27 +7,64 @@ import Table from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
-import { documentsApi, uploadsApi } from "../services/api";
-import { SaveStatus } from "../types";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCursor from "@tiptap/extension-collaboration-cursor";
+import { documentsApi, getToken, uploadsApi } from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import { useParticipants } from "../hooks/useParticipants";
+import { CollabProvider, ConnectionStatus } from "../collab/CollabProvider";
+import { colorForUser } from "../utils/colors";
+import { DocumentDetails, Role, SaveStatus } from "../types";
 import Header from "../components/Header";
 import Toolbar from "../components/Toolbar";
+import Participants from "../components/Participants";
+import ShareDialog from "../components/ShareDialog";
 
 const SAVE_DELAY = 800;
+const Y_SYNC_META = "y-sync$";
 
-const statusLabels: Record<SaveStatus, string> = {
+const saveLabels: Record<SaveStatus, string> = {
   saved: "Сохранено",
   saving: "Сохранение...",
   error: "Ошибка сохранения"
 };
 
-function DocumentEditor({ id }: { id: number }) {
-  const [title, setTitle] = useState("");
-  const [status, setStatus] = useState<SaveStatus>("saved");
+const connectionLabels: Record<ConnectionStatus, string> = {
+  connecting: "Подключение...",
+  connected: "Онлайн",
+  disconnected: "Нет соединения"
+};
+
+interface EditorProps {
+  id: number;
+  info: DocumentDetails;
+  collab: CollabProvider;
+}
+
+function DocumentEditor({ id, info, collab }: EditorProps) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const userId = user?.userId ?? 0;
+  const userName = user?.name ?? "Гость";
+
+  const [title, setTitle] = useState(info.title);
+  const [role, setRole] = useState<Role>(info.role);
+  const [synced, setSynced] = useState(false);
+  const [connection, setConnection] = useState<ConnectionStatus>("connecting");
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [error, setError] = useState("");
-  const [ready, setReady] = useState(false);
-  const savedTitle = useRef("");
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const savedTitle = useRef(info.title);
   const timer = useRef<number | null>(null);
   const pending = useRef<string | null>(null);
+  const roleRef = useRef(role);
+  roleRef.current = role;
+  const syncedRef = useRef(synced);
+  syncedRef.current = synced;
+
+  const canEdit = role !== "viewer";
+  const participants = useParticipants(collab.awareness, userId);
 
   const flush = async () => {
     if (timer.current !== null) {
@@ -39,56 +76,102 @@ function DocumentEditor({ id }: { id: number }) {
     pending.current = null;
     try {
       await documentsApi.saveContent(id, html);
-      if (pending.current === null) setStatus("saved");
+      if (pending.current === null) setSaveStatus("saved");
     } catch {
-      setStatus("error");
+      setSaveStatus("error");
     }
   };
 
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
-  const editor = useEditor({
-    extensions: [
-      StarterKit,
-      Image,
-      Table.configure({ resizable: true }),
-      TableRow,
-      TableHeader,
-      TableCell
-    ],
-    content: "",
-    editable: false,
-    onUpdate: ({ editor }) => {
-      pending.current = editor.getHTML();
-      setStatus("saving");
-      if (timer.current !== null) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => {
-        flushRef.current();
-      }, SAVE_DELAY);
-    }
-  });
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit.configure({ history: false }),
+        Image,
+        Table.configure({ resizable: true }),
+        TableRow,
+        TableHeader,
+        TableCell,
+        Collaboration.configure({ document: collab.doc }),
+        CollaborationCursor.configure({
+          provider: collab,
+          user: { name: userName, color: colorForUser(userId) }
+        })
+      ],
+      editable: false,
+      onUpdate: ({ editor, transaction }) => {
+        const meta = transaction.getMeta(Y_SYNC_META);
+        if (meta && meta.isChangeOrigin) return;
+        if (roleRef.current === "viewer" || !syncedRef.current) return;
+        pending.current = editor.getHTML();
+        setSaveStatus("saving");
+        if (timer.current !== null) window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => {
+          flushRef.current();
+        }, SAVE_DELAY);
+      }
+    },
+    [collab]
+  );
 
   useEffect(() => {
-    if (!editor) return;
-    let cancelled = false;
-    documentsApi
-      .get(id)
-      .then((doc) => {
-        if (cancelled) return;
-        setTitle(doc.title);
-        savedTitle.current = doc.title;
-        editor.commands.setContent(doc.content, false);
-        editor.setEditable(true);
-        setReady(true);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Не удалось открыть документ");
-      });
-    return () => {
-      cancelled = true;
+    let leaveTimer: number | null = null;
+
+    const onStatus = () => setConnection(collab.status);
+    const onSynced = () => setSynced(collab.synced);
+    const onRole = () => {
+      if (collab.role) setRole(collab.role);
     };
-  }, [editor, id]);
+    const onClosed = () => {
+      if (collab.lastCloseCode === 4403 || collab.lastCloseCode === 4404) {
+        setError(
+          collab.lastCloseCode === 4404 ? "Документ удалён" : "Доступ к документу закрыт"
+        );
+        leaveTimer = window.setTimeout(() => navigate("/"), 1500);
+      }
+    };
+
+    collab.on("status", onStatus);
+    collab.on("synced", onSynced);
+    collab.on("role", onRole);
+    collab.on("closed", onClosed);
+    onStatus();
+    onSynced();
+    onRole();
+    collab.connect();
+
+    return () => {
+      collab.off("status", onStatus);
+      collab.off("synced", onSynced);
+      collab.off("role", onRole);
+      collab.off("closed", onClosed);
+      if (leaveTimer !== null) window.clearTimeout(leaveTimer);
+    };
+  }, [collab, navigate]);
+
+  useEffect(() => {
+    if (editor) editor.setEditable(canEdit && synced, false);
+  }, [editor, canEdit, synced]);
+
+  const trySeed = useCallback(() => {
+    if (!editor || !collab.seedRequested || !collab.synced) return;
+    collab.seedRequested = false;
+    if (info.content && editor.isEmpty) {
+      editor.commands.setContent(info.content, false);
+    }
+  }, [editor, collab, info.content]);
+
+  useEffect(() => {
+    trySeed();
+    collab.on("seed", trySeed);
+    return () => collab.off("seed", trySeed);
+  }, [collab, trySeed]);
+
+  useEffect(() => {
+    trySeed();
+  }, [synced, trySeed]);
 
   useEffect(() => {
     return () => {
@@ -149,23 +232,90 @@ function DocumentEditor({ id }: { id: number }) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={handleTitleBlur}
-            disabled={!ready}
+            disabled={!canEdit}
           />
-          <span className={`save-status ${status}`}>{statusLabels[status]}</span>
+          <Participants participants={participants} />
+          <span className={`conn-status ${connection}`}>{connectionLabels[connection]}</span>
+          {canEdit && <span className={`save-status ${saveStatus}`}>{saveLabels[saveStatus]}</span>}
+          {role === "owner" && <button onClick={() => setShareOpen(true)}>Доступ</button>}
         </div>
+        {!canEdit && <div className="readonly-note">Режим просмотра: редактирование недоступно</div>}
         {error && <div className="error">{error}</div>}
-        {editor && <Toolbar editor={editor} onUploadImage={handleUploadImage} />}
-        <div className="editor-sheet">
+        {editor && canEdit && <Toolbar editor={editor} onUploadImage={handleUploadImage} />}
+        <div className={`editor-sheet${canEdit ? "" : " readonly"}`}>
           <EditorContent editor={editor} />
         </div>
       </main>
+      {shareOpen && <ShareDialog documentId={id} onClose={() => setShareOpen(false)} />}
     </div>
   );
+}
+
+function DocumentLoader({ id }: { id: number }) {
+  const { user } = useAuth();
+  const [info, setInfo] = useState<DocumentDetails | null>(null);
+  const [collab, setCollab] = useState<CollabProvider | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    documentsApi
+      .get(id)
+      .then((doc) => {
+        if (!cancelled) setInfo(doc);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Не удалось открыть документ. Возможно, у вас нет доступа.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    const provider = new CollabProvider(id, getToken() ?? "");
+    if (user) {
+      provider.awareness.setLocalStateField("userId", user.userId);
+      provider.awareness.setLocalStateField("user", {
+        name: user.name,
+        color: colorForUser(user.userId)
+      });
+    }
+    setCollab(provider);
+    return () => provider.destroy();
+  }, [id, user]);
+
+  if (error) {
+    return (
+      <div className="layout">
+        <Header />
+        <main className="editor-page">
+          <div className="error">{error}</div>
+          <Link className="back-link" to="/">
+            ← К документам
+          </Link>
+        </main>
+      </div>
+    );
+  }
+
+  if (!info || !collab) {
+    return (
+      <div className="layout">
+        <Header />
+        <main className="editor-page">
+          <p className="muted">Загрузка...</p>
+        </main>
+      </div>
+    );
+  }
+
+  return <DocumentEditor id={id} info={info} collab={collab} />;
 }
 
 export default function DocumentPage() {
   const { id } = useParams();
   const numericId = Number(id);
   if (!Number.isInteger(numericId)) return <p className="muted">Документ не найден</p>;
-  return <DocumentEditor key={numericId} id={numericId} />;
+  return <DocumentLoader key={numericId} id={numericId} />;
 }
