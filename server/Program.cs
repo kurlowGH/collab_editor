@@ -17,6 +17,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
+builder.Services.AddSingleton<CollabHub>();
 builder.Services.AddControllers();
 
 builder.Services.AddCors(options =>
@@ -41,6 +42,16 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.Zero
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/ws"))
+                    context.Token = token;
+                return Task.CompletedTask;
+            }
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -48,10 +59,11 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+    DbInitializer.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 }
 
 app.UseCors();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(uploadsPath),
@@ -60,5 +72,20 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+app.MapGet("/ws/documents/{id:int}", async (HttpContext context, int id, IDocumentService documents, CollabHub hub) =>
+{
+    if (!context.WebSockets.IsWebSocketRequest)
+        return Results.BadRequest();
+
+    var userId = int.Parse(context.User.FindFirst("uid")!.Value);
+    var role = await documents.GetRoleAsync(userId, id);
+    if (role == null)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    using var socket = await context.WebSockets.AcceptWebSocketAsync();
+    await hub.HandleAsync(socket, id, userId, role.Value, context.RequestAborted);
+    return Results.Empty;
+}).RequireAuthorization();
 
 app.Run();
