@@ -8,6 +8,8 @@ using Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
 builder.WebHost.UseUrls("http://localhost:5000");
 
 var uploadsPath = Path.Combine(builder.Environment.ContentRootPath, "uploads");
@@ -17,6 +19,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
+builder.Services.AddScoped<IVersionService, VersionService>();
+builder.Services.AddScoped<IAiService, AiService>();
+builder.Services.Configure<AiOptions>(builder.Configuration.GetSection("Ai"));
+builder.Services.AddHttpClient<ILlmClient, LlmClient>(client => client.Timeout = TimeSpan.FromSeconds(90));
 builder.Services.AddSingleton<CollabHub>();
 builder.Services.AddControllers();
 
