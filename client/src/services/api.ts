@@ -1,4 +1,13 @@
-import { AuthResponse, DocumentDetails, DocumentListItem, Member } from "../types";
+import {
+  AiAction,
+  AiSummary,
+  AuthResponse,
+  DocumentDetails,
+  DocumentListItem,
+  Member,
+  VersionDetails,
+  VersionListItem
+} from "../types";
 
 export const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
@@ -83,4 +92,42 @@ export const uploadsApi = {
     const result = await request<{ url: string }>("/api/uploads", { method: "POST", body: form });
     return API_BASE + result.url;
   }
+};
+
+export const versionsApi = {
+  list: (documentId: number) => request<VersionListItem[]>(`/api/documents/${documentId}/versions`),
+  get: (documentId: number, versionId: number) =>
+    request<VersionDetails>(`/api/documents/${documentId}/versions/${versionId}`),
+  create: (documentId: number, label: string) =>
+    request<VersionListItem>(`/api/documents/${documentId}/versions`, {
+      method: "POST",
+      body: JSON.stringify({ label })
+    }),
+  restore: (documentId: number, versionId: number) =>
+    request<DocumentDetails>(`/api/documents/${documentId}/versions/${versionId}/restore`, {
+      method: "POST"
+    })
+};
+
+export interface TransformPayload {
+  documentId: number;
+  action: AiAction;
+  text: string;
+  instruction?: string;
+  language?: string;
+  tone?: string;
+  context?: string;
+}
+
+export const aiApi = {
+  transform: (payload: TransformPayload) =>
+    request<{ result: string }>("/api/ai/transform", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }),
+  summary: (documentId: number) =>
+    request<AiSummary>("/api/ai/summary", {
+      method: "POST",
+      body: JSON.stringify({ documentId })
+    })
 };

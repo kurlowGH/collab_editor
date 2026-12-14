@@ -46,3 +46,22 @@ export interface Participant {
 }
 
 export type SaveStatus = "saved" | "saving" | "error";
+
+export interface VersionListItem {
+  id: number;
+  label: string;
+  createdAt: string;
+  authorName: string;
+}
+
+export interface VersionDetails extends VersionListItem {
+  title: string;
+  content: string;
+}
+
+export type AiAction = "continue" | "shorten" | "translate" | "tone" | "fix" | "rewrite" | "generate";
+
+export interface AiSummary {
+  summary: string;
+  keyPoints: string[];
+}

@@ -134,7 +134,7 @@ export class CollabProvider {
     this.emit("synced");
     this.emit("closed");
 
-    if (code === 4403 || code === 4404) {
+    if (code === 4403 || code === 4404 || code === 4002) {
       this.stopped = true;
       return;
     }
