@@ -19,6 +19,8 @@ import Header from "../components/Header";
 import Toolbar from "../components/Toolbar";
 import Participants from "../components/Participants";
 import ShareDialog from "../components/ShareDialog";
+import AiPanel from "../components/AiPanel";
+import VersionsPanel from "../components/VersionsPanel";
 
 const SAVE_DELAY = 800;
 const Y_SYNC_META = "y-sync$";
@@ -54,6 +56,7 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [error, setError] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
+  const [panel, setPanel] = useState<"ai" | "versions" | null>(null);
 
   const savedTitle = useRef(info.title);
   const timer = useRef<number | null>(null);
@@ -84,6 +87,15 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
 
   const flushRef = useRef(flush);
   flushRef.current = flush;
+
+  const reloadAfterRestore = useCallback(() => {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+    pending.current = null;
+    window.location.reload();
+  }, []);
 
   const editor = useEditor(
     {
@@ -125,6 +137,10 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
       if (collab.role) setRole(collab.role);
     };
     const onClosed = () => {
+      if (collab.lastCloseCode === 4002) {
+        reloadAfterRestore();
+        return;
+      }
       if (collab.lastCloseCode === 4403 || collab.lastCloseCode === 4404) {
         setError(
           collab.lastCloseCode === 4404 ? "Документ удалён" : "Доступ к документу закрыт"
@@ -149,7 +165,7 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
       collab.off("closed", onClosed);
       if (leaveTimer !== null) window.clearTimeout(leaveTimer);
     };
-  }, [collab, navigate]);
+  }, [collab, navigate, reloadAfterRestore]);
 
   useEffect(() => {
     if (editor) editor.setEditable(canEdit && synced, false);
@@ -237,7 +253,15 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
           <Participants participants={participants} />
           <span className={`conn-status ${connection}`}>{connectionLabels[connection]}</span>
           {canEdit && <span className={`save-status ${saveStatus}`}>{saveLabels[saveStatus]}</span>}
-          {role === "owner" && <button onClick={() => setShareOpen(true)}>Доступ</button>}
+          <div className="head-buttons">
+            <button className="ghost" onClick={() => setPanel(panel === "versions" ? null : "versions")}>
+              Версии
+            </button>
+            <button className="ghost" onClick={() => setPanel(panel === "ai" ? null : "ai")}>
+              AI
+            </button>
+            {role === "owner" && <button onClick={() => setShareOpen(true)}>Доступ</button>}
+          </div>
         </div>
         {!canEdit && <div className="readonly-note">Режим просмотра: редактирование недоступно</div>}
         {error && <div className="error">{error}</div>}
@@ -247,6 +271,24 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
         </div>
       </main>
       {shareOpen && <ShareDialog documentId={id} onClose={() => setShareOpen(false)} />}
+      {panel === "versions" && (
+        <VersionsPanel
+          documentId={id}
+          canEdit={canEdit}
+          onFlush={() => flushRef.current()}
+          onRestored={reloadAfterRestore}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "ai" && editor && (
+        <AiPanel
+          editor={editor}
+          documentId={id}
+          canEdit={canEdit}
+          onFlush={() => flushRef.current()}
+          onClose={() => setPanel(null)}
+        />
+      )}
     </div>
   );
 }
