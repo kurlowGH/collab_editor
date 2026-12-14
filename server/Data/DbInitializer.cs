@@ -37,5 +37,23 @@ public static class DbInitializer
         db.Database.ExecuteSqlRaw("""
             CREATE INDEX IF NOT EXISTS "IX_DocumentUpdates_DocumentId" ON "DocumentUpdates" ("DocumentId")
             """);
+
+        db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS "DocumentVersions" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_DocumentVersions" PRIMARY KEY AUTOINCREMENT,
+                "DocumentId" INTEGER NOT NULL,
+                "Title" TEXT NOT NULL,
+                "Content" TEXT NOT NULL,
+                "Label" TEXT NOT NULL,
+                "CreatedByUserId" INTEGER NULL,
+                "CreatedAt" TEXT NOT NULL,
+                CONSTRAINT "FK_DocumentVersions_Documents_DocumentId" FOREIGN KEY ("DocumentId") REFERENCES "Documents" ("Id") ON DELETE CASCADE,
+                CONSTRAINT "FK_DocumentVersions_Users_CreatedByUserId" FOREIGN KEY ("CreatedByUserId") REFERENCES "Users" ("Id") ON DELETE SET NULL
+            )
+            """);
+
+        db.Database.ExecuteSqlRaw("""
+            CREATE INDEX IF NOT EXISTS "IX_DocumentVersions_DocumentId" ON "DocumentVersions" ("DocumentId")
+            """);
     }
 }

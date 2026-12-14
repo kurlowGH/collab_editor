@@ -5,7 +5,9 @@ public enum ResultStatus
     Ok,
     NotFound,
     Forbidden,
-    Invalid
+    Invalid,
+    Unavailable,
+    Failed
 }
 
 public class ServiceResult<T>
@@ -23,4 +25,13 @@ public class ServiceResult<T>
 
     public static ServiceResult<T> Invalid(string error) =>
         new() { Status = ResultStatus.Invalid, Error = error };
+
+    public static ServiceResult<T> Unavailable(string error) =>
+        new() { Status = ResultStatus.Unavailable, Error = error };
+
+    public static ServiceResult<T> Failed(string error) =>
+        new() { Status = ResultStatus.Failed, Error = error };
+
+    public static ServiceResult<T> FromFailure<TOther>(ServiceResult<TOther> other) =>
+        new() { Status = other.Status, Error = other.Error };
 }

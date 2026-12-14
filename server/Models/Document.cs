@@ -11,4 +11,5 @@ public class Document
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public List<DocumentMember> Members { get; set; } = new();
     public List<DocumentUpdate> Updates { get; set; } = new();
+    public List<DocumentVersion> Versions { get; set; } = new();
 }

@@ -11,6 +11,7 @@ public class AppDbContext : DbContext
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<DocumentMember> DocumentMembers => Set<DocumentMember>();
     public DbSet<DocumentUpdate> DocumentUpdates => Set<DocumentUpdate>();
+    public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,5 +46,19 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<DocumentUpdate>().HasIndex(u => u.DocumentId);
+
+        modelBuilder.Entity<DocumentVersion>()
+            .HasOne<Document>()
+            .WithMany(d => d.Versions)
+            .HasForeignKey(v => v.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<DocumentVersion>()
+            .HasOne(v => v.CreatedBy)
+            .WithMany()
+            .HasForeignKey(v => v.CreatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<DocumentVersion>().HasIndex(v => v.DocumentId);
     }
 }
