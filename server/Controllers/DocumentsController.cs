@@ -1,14 +1,11 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Server.Dtos;
 using Server.Services;
 
 namespace Server.Controllers;
 
-[ApiController]
-[Authorize]
 [Route("api/documents")]
-public class DocumentsController : ControllerBase
+public class DocumentsController : ApiControllerBase
 {
     private const int CloseRoleChanged = 4001;
     private const int CloseAccessRevoked = 4403;
@@ -21,22 +18,6 @@ public class DocumentsController : ControllerBase
     {
         _documents = documents;
         _hub = hub;
-    }
-
-    private int UserId => int.Parse(User.FindFirst("uid")!.Value);
-
-    private ActionResult Fail(ResultStatus status, string? error)
-    {
-        if (status == ResultStatus.NotFound) return NotFound();
-        if (status == ResultStatus.Forbidden)
-            return StatusCode(StatusCodes.Status403Forbidden, error ?? "Недостаточно прав");
-        return BadRequest(error ?? "Некорректный запрос");
-    }
-
-    private ActionResult<T> Respond<T>(ServiceResult<T> result)
-    {
-        if (result.Status == ResultStatus.Ok) return result.Value!;
-        return Fail(result.Status, result.Error);
     }
 
     [HttpGet]

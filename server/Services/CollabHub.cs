@@ -37,6 +37,7 @@ public class CollabHub
         public SemaphoreSlim SendLock { get; } = new(1, 1);
         public Dictionary<ulong, ulong> AwarenessClocks { get; } = new();
         public bool CanEdit => Role >= DocumentRole.Editor;
+        public bool Closing { get; set; }
     }
 
     private sealed class Room
@@ -112,6 +113,50 @@ public class CollabHub
             await CloseAsync(client, code, reason);
     }
 
+    public async Task<T> ResetDocumentAsync<T>(
+        int documentId,
+        Func<Task<T>> action,
+        Func<T, bool> succeeded,
+        int code,
+        string reason)
+    {
+        Room? room;
+        List<Client> clients;
+        lock (_gate)
+        {
+            _rooms.TryGetValue(documentId, out room);
+            clients = room?.Clients.ToList() ?? new List<Client>();
+        }
+
+        foreach (var client in clients) client.Closing = true;
+        if (room != null) await room.DbLock.WaitAsync();
+
+        try
+        {
+            var result = await action();
+
+            if (succeeded(result))
+            {
+                List<Client> toClose;
+                lock (_gate)
+                {
+                    toClose = room?.Clients.ToList() ?? new List<Client>();
+                }
+                foreach (var client in toClose) await CloseAsync(client, code, reason);
+            }
+            else
+            {
+                foreach (var client in clients) client.Closing = false;
+            }
+
+            return result;
+        }
+        finally
+        {
+            room?.DbLock.Release();
+        }
+    }
+
     private async Task SendStoredStateAsync(Room room, Client client, int documentId)
     {
         using var scope = _scopeFactory.CreateScope();
@@ -181,7 +226,7 @@ public class CollabHub
         switch (data[0])
         {
             case MsgUpdate:
-                if (!sender.CanEdit || data.Length < 2) return;
+                if (!sender.CanEdit || sender.Closing || data.Length < 2) return;
                 await BroadcastAsync(room, sender, data);
                 await PersistUpdateAsync(room, documentId, data.AsSpan(1).ToArray());
                 break;
@@ -192,7 +237,7 @@ public class CollabHub
                 break;
 
             case MsgSnapshot:
-                if (!sender.CanEdit || data.Length <= 9) return;
+                if (!sender.CanEdit || sender.Closing || data.Length <= 9) return;
                 await ApplySnapshotAsync(room, documentId, data);
                 break;
         }

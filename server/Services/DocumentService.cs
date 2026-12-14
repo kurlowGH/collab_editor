@@ -7,6 +7,9 @@ namespace Server.Services;
 
 public class DocumentService : IDocumentService
 {
+    private static readonly TimeSpan SnapshotInterval = TimeSpan.FromMinutes(10);
+    private const int MaxVersions = 100;
+
     private readonly AppDbContext _db;
 
     public DocumentService(AppDbContext db)
@@ -118,7 +121,46 @@ public class DocumentService : IDocumentService
         doc.Content = content;
         doc.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
+        await AddAutoSnapshotAsync(doc, userId);
         return ServiceResult<bool>.Ok(true);
+    }
+
+    private async Task AddAutoSnapshotAsync(Document doc, int userId)
+    {
+        if (string.IsNullOrWhiteSpace(doc.Content)) return;
+
+        var last = await _db.DocumentVersions
+            .Where(v => v.DocumentId == doc.Id)
+            .OrderByDescending(v => v.Id)
+            .Select(v => new { v.CreatedAt, v.Content })
+            .FirstOrDefaultAsync();
+
+        if (last != null && (DateTime.UtcNow - last.CreatedAt < SnapshotInterval || last.Content == doc.Content))
+            return;
+
+        _db.DocumentVersions.Add(new DocumentVersion
+        {
+            DocumentId = doc.Id,
+            Title = doc.Title,
+            Content = doc.Content,
+            Label = "Автосохранение",
+            CreatedByUserId = userId
+        });
+        await _db.SaveChangesAsync();
+
+        var count = await _db.DocumentVersions.CountAsync(v => v.DocumentId == doc.Id);
+        if (count > MaxVersions)
+        {
+            var cutoffId = await _db.DocumentVersions
+                .Where(v => v.DocumentId == doc.Id)
+                .OrderByDescending(v => v.Id)
+                .Skip(MaxVersions)
+                .Select(v => v.Id)
+                .FirstAsync();
+            await _db.DocumentVersions
+                .Where(v => v.DocumentId == doc.Id && v.Id <= cutoffId)
+                .ExecuteDeleteAsync();
+        }
     }
 
     public async Task<ServiceResult<bool>> DeleteAsync(int userId, int id)
