@@ -1,103 +1,199 @@
+:root {
+  --bg: #ffffff;
+  --bg-soft: #f7f7f8;
+  --bg-elev: #ffffff;
+  --sidebar: #f9f9f9;
+  --border: #e5e5e5;
+  --text: #1a1a1a;
+  --text-soft: #6b6b6b;
+  --accent: #10a37f;
+  --accent-hover: #0e8c6d;
+  --accent-soft: #e6f6f1;
+  --accent-text: #ffffff;
+  --hover: #ececec;
+  --active: #e3e3e3;
+  --danger: #d93a3a;
+  --danger-bg: #fdeeee;
+  --warn-bg: #fff6e0;
+  --warn-text: #8a6410;
+  --ok: #1f9d63;
+  --shadow: 0 6px 30px rgba(0, 0, 0, 0.12);
+  --radius: 14px;
+}
+
+[data-theme="dark"] {
+  --bg: #212121;
+  --bg-soft: #2a2a2a;
+  --bg-elev: #303030;
+  --sidebar: #171717;
+  --border: #3b3b3b;
+  --text: #ececec;
+  --text-soft: #a3a3a3;
+  --accent: #19c39a;
+  --accent-hover: #3bd4b0;
+  --accent-soft: #1d3a33;
+  --accent-text: #0b1f1a;
+  --hover: #2c2c2c;
+  --active: #353535;
+  --danger: #ff7a7a;
+  --danger-bg: #3a2222;
+  --warn-bg: #3a3220;
+  --warn-text: #e8c570;
+  --ok: #4cd694;
+  --shadow: 0 6px 30px rgba(0, 0, 0, 0.5);
+}
+
 * {
   box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: #f4f5f7;
-  color: #1f2430;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
 button {
-  background: #3b6cf6;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 9px 16px;
+  font-family: inherit;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 8px 16px;
   font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 button:hover {
-  background: #2f58cf;
+  background: var(--accent-hover);
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: default;
 }
 
 button.ghost {
   background: transparent;
-  color: #3b6cf6;
-  border: 1px solid #c9d3f5;
+  color: var(--text);
+  border-color: var(--border);
 }
 
-button.ghost:hover {
-  background: #eef2ff;
+button.ghost:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 button.danger {
   background: transparent;
-  color: #d93a3a;
-  border: 1px solid #f1c5c5;
+  color: var(--danger);
+  border-color: var(--border);
 }
 
-button.danger:hover {
-  background: #fdeeee;
+button.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+button.icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--text-soft);
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+button.icon:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: var(--text);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
 }
 
 input {
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #d3d8e2;
-  border-radius: 6px;
-  font-size: 14px;
-  background: #fff;
 }
 
-input:focus {
-  outline: 2px solid #c9d3f5;
-  border-color: #3b6cf6;
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent-soft);
+  border-color: var(--accent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-soft);
 }
 
 .error {
-  background: #fdeeee;
-  color: #b42b2b;
-  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-radius: 10px;
   padding: 10px 12px;
   font-size: 14px;
   margin: 8px 0;
 }
 
 .muted {
-  color: #7a8294;
+  color: var(--text-soft);
 }
 
 .auth-page {
-  min-height: 100vh;
+  min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  background: var(--bg-soft);
 }
 
 .auth-card {
   width: 100%;
-  max-width: 380px;
-  background: #fff;
-  padding: 28px;
-  border-radius: 12px;
-  box-shadow: 0 4px 24px rgba(31, 36, 48, 0.08);
+  max-width: 400px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  padding: 30px;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 .auth-card h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
+  margin: 0;
+  font-size: 24px;
+}
+
+.auth-card .subtitle {
+  margin: -8px 0 4px;
+  color: var(--text-soft);
+  font-size: 14px;
 }
 
 .auth-card label {
@@ -105,86 +201,78 @@ input:focus {
   flex-direction: column;
   gap: 6px;
   font-size: 14px;
+  font-weight: 500;
 }
 
 .auth-card p {
   margin: 0;
   font-size: 14px;
   text-align: center;
+  color: var(--text-soft);
 }
 
 .auth-card a {
-  color: #3b6cf6;
+  color: var(--accent);
+  text-decoration: none;
 }
 
-.layout {
-  min-height: 100vh;
+.password-field {
+  position: relative;
 }
 
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 28px;
-  background: #fff;
-  border-bottom: 1px solid #e3e6ee;
+.password-field input {
+  padding-right: 80px;
 }
 
-.brand {
-  font-weight: 700;
-  font-size: 18px;
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  color: var(--text-soft);
+  border: none;
+  padding: 4px 10px;
+  font-size: 13px;
 }
 
-.user-box {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 14px;
+.password-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
-.content {
-  max-width: 820px;
-  margin: 0 auto;
-  padding: 28px 16px;
-}
-
-.toolbar {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.doc-list {
+.rules {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.doc-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: #fff;
-  border: 1px solid #e3e6ee;
-  border-radius: 10px;
-  padding: 14px 18px;
-}
-
-.doc-title {
-  font-weight: 600;
-  margin-bottom: 4px;
-}
-
-.doc-date {
+  gap: 4px;
   font-size: 13px;
-  color: #7a8294;
 }
 
-.doc-actions {
+.rules li {
+  color: var(--text-soft);
   display: flex;
   gap: 8px;
+}
+
+.rules li.ok {
+  color: var(--ok);
+}
+
+.field-hint {
+  font-size: 12px;
+  color: var(--danger);
+  font-weight: 400;
+}
+
+button.danger-solid {
+  background: var(--danger);
+  color: #fff;
+}
+
+button.danger-solid:hover:not(:disabled) {
+  background: var(--danger);
+  opacity: 0.88;
 }
