@@ -24,6 +24,16 @@ public static class DbInitializer
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_DocumentMembers_DocumentId_UserId" ON "DocumentMembers" ("DocumentId", "UserId")
             """);
 
+        try
+        {
+            db.Database.ExecuteSqlRaw("""
+                ALTER TABLE "DocumentMembers" ADD COLUMN "IsBanned" INTEGER NOT NULL DEFAULT 0
+                """);
+        }
+        catch (Exception)
+        {
+        }
+
         db.Database.ExecuteSqlRaw("""
             CREATE TABLE IF NOT EXISTS "DocumentUpdates" (
                 "Id" INTEGER NOT NULL CONSTRAINT "PK_DocumentUpdates" PRIMARY KEY AUTOINCREMENT,
