@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -15,11 +15,14 @@ import { useParticipants } from "../hooks/useParticipants";
 import { CollabProvider, ConnectionStatus } from "../collab/CollabProvider";
 import { colorForUser } from "../utils/colors";
 import { DocumentDetails, Role, SaveStatus } from "../types";
-import Header from "../components/Header";
 import Toolbar from "../components/Toolbar";
 import Participants from "../components/Participants";
 import ShareDialog from "../components/ShareDialog";
-import AiPanel from "../components/AiPanel";
+import AiComposer from "../components/AiComposer";
+import AiChatPanel from "../components/AiChatPanel";
+import { useLayout } from "../components/AppLayout";
+import { useDocuments } from "../context/DocumentsContext";
+import { SendAction, SendOptions, useAiChat } from "../hooks/useAiChat";
 import VersionsPanel from "../components/VersionsPanel";
 
 const SAVE_DELAY = 800;
@@ -46,6 +49,8 @@ interface EditorProps {
 function DocumentEditor({ id, info, collab }: EditorProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { openSidebar } = useLayout();
+  const { reload } = useDocuments();
   const userId = user?.userId ?? 0;
   const userName = user?.name ?? "Гость";
 
@@ -127,6 +132,8 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
     },
     [collab]
   );
+
+  const chat = useAiChat(editor, id, () => flushRef.current());
 
   useEffect(() => {
     let leaveTimer: number | null = null;
@@ -217,6 +224,7 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
       await documentsApi.rename(id, value);
       savedTitle.current = value;
       setTitle(value);
+      await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось переименовать документ");
     }
@@ -235,14 +243,25 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
     [editor]
   );
 
+  const openPanel = (next: "ai" | "versions") => setPanel(panel === next ? null : next);
+
+  const sendToAi = (action: SendAction, options?: SendOptions) => {
+    setPanel("ai");
+    chat.send(action, options);
+  };
+
+  const summarize = () => {
+    setPanel("ai");
+    chat.summarize();
+  };
+
   return (
-    <div className="layout">
-      <Header />
-      <main className="editor-page">
-        <div className="editor-head">
-          <Link className="back-link" to="/">
-            ← К документам
-          </Link>
+    <div className="doc-page">
+      <div className="doc-main">
+        <div className="doc-topbar">
+          <button className="icon menu-btn" onClick={openSidebar} aria-label="Меню">
+            ☰
+          </button>
           <input
             className="title-input"
             value={title}
@@ -251,44 +270,87 @@ function DocumentEditor({ id, info, collab }: EditorProps) {
             disabled={!canEdit}
           />
           <Participants participants={participants} />
-          <span className={`conn-status ${connection}`}>{connectionLabels[connection]}</span>
-          {canEdit && <span className={`save-status ${saveStatus}`}>{saveLabels[saveStatus]}</span>}
+          <div className="status-group">
+            <span className={`conn-status ${connection}`}>{connectionLabels[connection]}</span>
+            {canEdit && <span className={`save-status ${saveStatus}`}>{saveLabels[saveStatus]}</span>}
+          </div>
           <div className="head-buttons">
-            <button className="ghost" onClick={() => setPanel(panel === "versions" ? null : "versions")}>
+            <button className="ghost" onClick={() => openPanel("versions")}>
               Версии
             </button>
-            <button className="ghost" onClick={() => setPanel(panel === "ai" ? null : "ai")}>
-              AI
+            <button className="ghost" onClick={() => openPanel("ai")}>
+              AI-чат
             </button>
             {role === "owner" && <button onClick={() => setShareOpen(true)}>Доступ</button>}
           </div>
         </div>
-        {!canEdit && <div className="readonly-note">Режим просмотра: редактирование недоступно</div>}
-        {error && <div className="error">{error}</div>}
-        {editor && canEdit && <Toolbar editor={editor} onUploadImage={handleUploadImage} />}
-        <div className={`editor-sheet${canEdit ? "" : " readonly"}`}>
-          <EditorContent editor={editor} />
+
+        <div className="doc-scroll">
+          <div className="doc-inner">
+            {!canEdit && <div className="readonly-note">Режим просмотра: редактирование недоступно</div>}
+            {error && <div className="error">{error}</div>}
+            {editor && canEdit && <Toolbar editor={editor} onUploadImage={handleUploadImage} />}
+            <div className="editor-sheet">
+              <EditorContent editor={editor} />
+            </div>
+          </div>
         </div>
-      </main>
-      {shareOpen && <ShareDialog documentId={id} onClose={() => setShareOpen(false)} />}
-      {panel === "versions" && (
-        <VersionsPanel
+
+        <AiComposer canEdit={canEdit} busy={chat.busy} onSend={sendToAi} onSummary={summarize} />
+      </div>
+
+      {panel && (
+        <aside className="side-panel">
+          <div className="panel-tabs">
+            <button className={`tab${panel === "ai" ? " active" : ""}`} onClick={() => setPanel("ai")}>
+              AI-чат
+            </button>
+            <button className={`tab${panel === "versions" ? " active" : ""}`} onClick={() => setPanel("versions")}>
+              Версии
+            </button>
+            <span className="spacer" />
+            <button className="icon" onClick={() => setPanel(null)} aria-label="Закрыть панель">
+              ✕
+            </button>
+          </div>
+          {panel === "ai" ? (
+            <AiChatPanel
+              messages={chat.messages}
+              busy={chat.busy}
+              canEdit={canEdit}
+              onApply={chat.apply}
+              onDismiss={chat.dismiss}
+            />
+          ) : (
+            <VersionsPanel
+              documentId={id}
+              canEdit={canEdit}
+              onFlush={() => flushRef.current()}
+              onRestored={reloadAfterRestore}
+            />
+          )}
+        </aside>
+      )}
+
+      {shareOpen && (
+        <ShareDialog
           documentId={id}
-          canEdit={canEdit}
-          onFlush={() => flushRef.current()}
-          onRestored={reloadAfterRestore}
-          onClose={() => setPanel(null)}
+          online={participants.map((p) => p.userId)}
+          onClose={() => setShareOpen(false)}
         />
       )}
-      {panel === "ai" && editor && (
-        <AiPanel
-          editor={editor}
-          documentId={id}
-          canEdit={canEdit}
-          onFlush={() => flushRef.current()}
-          onClose={() => setPanel(null)}
-        />
-      )}
+    </div>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  const { openSidebar } = useLayout();
+  return (
+    <div className="home">
+      <button className="icon menu-btn home-top" onClick={openSidebar} aria-label="Меню">
+        ☰
+      </button>
+      {children}
     </div>
   );
 }
@@ -329,26 +391,18 @@ function DocumentLoader({ id }: { id: number }) {
 
   if (error) {
     return (
-      <div className="layout">
-        <Header />
-        <main className="editor-page">
-          <div className="error">{error}</div>
-          <Link className="back-link" to="/">
-            ← К документам
-          </Link>
-        </main>
-      </div>
+      <Notice>
+        <div className="error">{error}</div>
+        <Link to="/">На главную</Link>
+      </Notice>
     );
   }
 
   if (!info || !collab) {
     return (
-      <div className="layout">
-        <Header />
-        <main className="editor-page">
-          <p className="muted">Загрузка...</p>
-        </main>
-      </div>
+      <Notice>
+        <p className="muted">Загрузка...</p>
+      </Notice>
     );
   }
 
