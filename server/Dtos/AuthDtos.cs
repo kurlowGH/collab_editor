@@ -4,8 +4,8 @@ namespace Server.Dtos;
 
 public record RegisterRequest(
     [Required, EmailAddress] string Email,
-    [Required, MinLength(2), MaxLength(50)] string Name,
-    [Required, MinLength(6)] string Password);
+    [Required] string Name,
+    [Required] string Password);
 
 public record LoginRequest([Required] string Email, [Required] string Password);
 

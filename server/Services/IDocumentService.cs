@@ -16,4 +16,5 @@ public interface IDocumentService
     Task<ServiceResult<MemberDto>> AddMemberAsync(int userId, int id, string email, string role);
     Task<ServiceResult<MemberDto>> UpdateMemberAsync(int userId, int id, int memberUserId, string role);
     Task<ServiceResult<bool>> RemoveMemberAsync(int userId, int id, int memberUserId);
+    Task<ServiceResult<MemberDto>> SetBannedAsync(int userId, int id, int memberUserId, bool banned);
 }

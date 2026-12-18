@@ -41,14 +41,14 @@ public class DocumentService : IDocumentService
         if (ownerId == userId) return DocumentRole.Owner;
 
         return await _db.DocumentMembers
-            .Where(m => m.DocumentId == documentId && m.UserId == userId)
+            .Where(m => m.DocumentId == documentId && m.UserId == userId && !m.IsBanned)
             .Select(m => (DocumentRole?)m.Role)
             .FirstOrDefaultAsync();
     }
 
     public async Task<List<DocumentListItem>> GetAllAsync(int userId, string? search)
     {
-        var query = _db.Documents.Where(d => d.OwnerId == userId || d.Members.Any(m => m.UserId == userId));
+        var query = _db.Documents.Where(d => d.OwnerId == userId || d.Members.Any(m => m.UserId == userId && !m.IsBanned));
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
@@ -61,7 +61,7 @@ public class DocumentService : IDocumentService
             .ToListAsync();
 
         var memberRoles = await _db.DocumentMembers
-            .Where(m => m.UserId == userId)
+            .Where(m => m.UserId == userId && !m.IsBanned)
             .ToDictionaryAsync(m => m.DocumentId, m => m.Role);
 
         return docs
@@ -190,11 +190,11 @@ public class DocumentService : IDocumentService
         var members = await _db.DocumentMembers
             .Where(m => m.DocumentId == id)
             .OrderBy(m => m.CreatedAt)
-            .Select(m => new { m.UserId, m.User!.Name, m.User.Email, m.Role })
+            .Select(m => new { m.UserId, m.User!.Name, m.User.Email, m.Role, m.IsBanned })
             .ToListAsync();
 
-        var result = new List<MemberDto> { new(owner.Id, owner.Name, owner.Email, "owner") };
-        result.AddRange(members.Select(m => new MemberDto(m.UserId, m.Name, m.Email, RoleName(m.Role))));
+        var result = new List<MemberDto> { new(owner.Id, owner.Name, owner.Email, "owner", false) };
+        result.AddRange(members.Select(m => new MemberDto(m.UserId, m.Name, m.Email, RoleName(m.Role), m.IsBanned)));
         return ServiceResult<List<MemberDto>>.Ok(result);
     }
 
@@ -213,6 +213,9 @@ public class DocumentService : IDocumentService
         if (target.Id == userId) return ServiceResult<MemberDto>.Invalid("Вы уже владелец этого документа");
 
         var member = await _db.DocumentMembers.FirstOrDefaultAsync(m => m.DocumentId == id && m.UserId == target.Id);
+        if (member != null && member.IsBanned)
+            return ServiceResult<MemberDto>.Invalid("Пользователь заблокирован. Сначала разблокируйте его");
+
         if (member == null)
         {
             member = new DocumentMember { DocumentId = id, UserId = target.Id, Role = memberRole.Value };
@@ -224,7 +227,7 @@ public class DocumentService : IDocumentService
         }
         await _db.SaveChangesAsync();
 
-        return ServiceResult<MemberDto>.Ok(new MemberDto(target.Id, target.Name, target.Email, RoleName(member.Role)));
+        return ServiceResult<MemberDto>.Ok(new MemberDto(target.Id, target.Name, target.Email, RoleName(member.Role), false));
     }
 
     public async Task<ServiceResult<MemberDto>> UpdateMemberAsync(int userId, int id, int memberUserId, string role)
@@ -240,12 +243,13 @@ public class DocumentService : IDocumentService
             .Include(m => m.User)
             .FirstOrDefaultAsync(m => m.DocumentId == id && m.UserId == memberUserId);
         if (member == null) return ServiceResult<MemberDto>.NotFound();
+        if (member.IsBanned) return ServiceResult<MemberDto>.Invalid("Пользователь заблокирован");
 
         member.Role = memberRole.Value;
         await _db.SaveChangesAsync();
 
         return ServiceResult<MemberDto>.Ok(
-            new MemberDto(member.UserId, member.User!.Name, member.User.Email, RoleName(member.Role)));
+            new MemberDto(member.UserId, member.User!.Name, member.User.Email, RoleName(member.Role), member.IsBanned));
     }
 
     public async Task<ServiceResult<bool>> RemoveMemberAsync(int userId, int id, int memberUserId)
@@ -260,5 +264,23 @@ public class DocumentService : IDocumentService
         _db.DocumentMembers.Remove(member);
         await _db.SaveChangesAsync();
         return ServiceResult<bool>.Ok(true);
+    }
+
+    public async Task<ServiceResult<MemberDto>> SetBannedAsync(int userId, int id, int memberUserId, bool banned)
+    {
+        var myRole = await GetRoleAsync(userId, id);
+        if (myRole == null) return ServiceResult<MemberDto>.NotFound();
+        if (myRole != DocumentRole.Owner) return ServiceResult<MemberDto>.Forbidden();
+
+        var member = await _db.DocumentMembers
+            .Include(m => m.User)
+            .FirstOrDefaultAsync(m => m.DocumentId == id && m.UserId == memberUserId);
+        if (member == null) return ServiceResult<MemberDto>.NotFound();
+
+        member.IsBanned = banned;
+        await _db.SaveChangesAsync();
+
+        return ServiceResult<MemberDto>.Ok(
+            new MemberDto(member.UserId, member.User!.Name, member.User.Email, RoleName(member.Role), member.IsBanned));
     }
 }
