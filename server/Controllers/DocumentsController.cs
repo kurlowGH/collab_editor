@@ -86,6 +86,21 @@ public class DocumentsController : ApiControllerBase
         return Respond(result);
     }
 
+    [HttpPost("{id:int}/members/{memberUserId:int}/ban")]
+    public async Task<ActionResult<MemberDto>> Ban(int id, int memberUserId)
+    {
+        var result = await _documents.SetBannedAsync(UserId, id, memberUserId, true);
+        if (result.Status == ResultStatus.Ok)
+            await _hub.DisconnectUserAsync(id, memberUserId, CloseAccessRevoked, "Доступ закрыт");
+        return Respond(result);
+    }
+
+    [HttpPost("{id:int}/members/{memberUserId:int}/unban")]
+    public async Task<ActionResult<MemberDto>> Unban(int id, int memberUserId)
+    {
+        return Respond(await _documents.SetBannedAsync(UserId, id, memberUserId, false));
+    }
+
     [HttpDelete("{id:int}/members/{memberUserId:int}")]
     public async Task<IActionResult> RemoveMember(int id, int memberUserId)
     {
