@@ -9,10 +9,9 @@ interface Props {
   canEdit: boolean;
   onFlush: () => Promise<void>;
   onRestored: () => void;
-  onClose: () => void;
 }
 
-export default function VersionsPanel({ documentId, canEdit, onFlush, onRestored, onClose }: Props) {
+export default function VersionsPanel({ documentId, canEdit, onFlush, onRestored }: Props) {
   const [versions, setVersions] = useState<VersionListItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [preview, setPreview] = useState<VersionDetails | null>(null);
@@ -74,14 +73,7 @@ export default function VersionsPanel({ documentId, canEdit, onFlush, onRestored
   };
 
   return (
-    <aside className="drawer">
-      <div className="drawer-head">
-        <h2>История версий</h2>
-        <button className="ghost" onClick={onClose}>
-          Закрыть
-        </button>
-      </div>
-
+    <div className="panel-body">
       {canEdit && (
         <div className="ai-row">
           <input
@@ -119,16 +111,16 @@ export default function VersionsPanel({ documentId, canEdit, onFlush, onRestored
       )}
 
       {selectedId !== null && (
-        <section className="drawer-section">
-          <h3>Предпросмотр</h3>
+        <div>
+          <p className="muted">Предпросмотр</p>
           {preview ? <VersionPreview html={preview.content} /> : <p className="muted">Загрузка...</p>}
           {canEdit && preview && (
             <button onClick={restore} disabled={busy}>
               Восстановить эту версию
             </button>
           )}
-        </section>
+        </div>
       )}
-    </aside>
+    </div>
   );
 }
