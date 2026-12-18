@@ -36,6 +36,7 @@ export interface Member {
   name: string;
   email: string;
   role: Role;
+  isBanned: boolean;
 }
 
 export interface Participant {

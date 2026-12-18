@@ -15,6 +15,24 @@ export function getToken() {
   return localStorage.getItem("token");
 }
 
+function parseError(text: string): string {
+  if (!text) return "";
+  try {
+    const data = JSON.parse(text);
+    if (typeof data === "string") return data;
+    if (data && typeof data === "object") {
+      if (data.errors && typeof data.errors === "object") {
+        const first = Object.values(data.errors as Record<string, string[]>)[0];
+        if (Array.isArray(first) && first.length > 0) return first[0];
+      }
+      if (typeof data.title === "string") return data.title;
+    }
+  } catch {
+    return text;
+  }
+  return text;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const isForm = options.body instanceof FormData;
   const headers: Record<string, string> = isForm ? {} : { "Content-Type": "application/json" };
@@ -31,7 +49,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || res.statusText);
+    throw new Error(parseError(text) || res.statusText);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -82,7 +100,11 @@ export const documentsApi = {
       body: JSON.stringify({ role })
     }),
   removeMember: (id: number, userId: number) =>
-    request<void>(`/api/documents/${id}/members/${userId}`, { method: "DELETE" })
+    request<void>(`/api/documents/${id}/members/${userId}`, { method: "DELETE" }),
+  banMember: (id: number, userId: number) =>
+    request<Member>(`/api/documents/${id}/members/${userId}/ban`, { method: "POST" }),
+  unbanMember: (id: number, userId: number) =>
+    request<Member>(`/api/documents/${id}/members/${userId}/unban`, { method: "POST" })
 };
 
 export const uploadsApi = {
